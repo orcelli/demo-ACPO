@@ -79,11 +79,15 @@ function tex(w, h, draw, srgb = true) {
   return t;
 }
 function speckle(ctx, w, h, amt, n, s0 = 1, s1 = 2) {
+  const im = ctx.getImageData(0, 0, w, h), d = im.data;
   for (let i = 0; i < n; i++) {
-    const v = (Math.random() - .5) * amt, c = v > 0 ? 255 : 0, s = s0 + Math.random() * (s1 - s0);
-    ctx.fillStyle = `rgba(${c},${c},${c},${Math.abs(v) / 255})`;
-    ctx.fillRect(Math.random() * w, Math.random() * h, s, s);
+    const v = (Math.random() - .5) * amt, c = v > 0 ? 255 : 0, a = Math.abs(v) / 255, s = Math.round(s0 + Math.random() * (s1 - s0));
+    const x0 = Math.random() * w | 0, y0 = Math.random() * h | 0;
+    for (let y = y0; y < y0 + s && y < h; y++) for (let x = x0; x < x0 + s && x < w; x++) {
+      const k = (y * w + x) * 4; d[k] += (c - d[k]) * a; d[k + 1] += (c - d[k + 1]) * a; d[k + 2] += (c - d[k + 2]) * a;
+    }
   }
+  ctx.putImageData(im, 0, 0);
 }
 const stucco = (base, amt = 34) => tex(256, 256, (c, w, h) => { c.fillStyle = base; c.fillRect(0, 0, w, h); speckle(c, w, h, amt, 14000); });
 const T = {
@@ -393,13 +397,13 @@ const grp = (y, x = 0) => { const g = new THREE.Group(); g.position.set(x, y, 0)
 // pilares-parede que viram as colunas de pedra e as molduras brancas
 const PIERS = [[-.72, .72, 2.6], [25.62, 26.26, 2.6], [-26.26, -25.62, 2.6], [9.62, 10.28, 3.08], [-10.28, -9.62, 3.08], [16.04, 16.68, 3.08], [-16.68, -16.04, 3.08]];
 for (let i = 0; i < 7; i++) {
-  const y0 = i * 3, top = i === 6, xs = top ? XT : XS, base = i === 0 ? 0 : top ? .25 : .15, H = top ? 3.24 : 2.96;
+  const y0 = i * 3, top = i === 6, xs = top ? XT : XS, base = i === 0 ? 0 : top ? .25 : .15, H = top ? 3.295 : 2.985;   // o topo do pilar entra na laje: nunca no mesmo plano da fôrma
   const W = top ? 27.45 : SX, pts = xs.flatMap(x => ZS.map(z => [x, z]));
   if (!top) for (const x of [-37.3, -31.35, 31.35, 37.3]) pts.push([x, .85]);     // frente das alas
   const cage = grp(y0 + base), form = grp(y0 + 2.97), cols = grp(y0), props = grp(y0 + base), deck = grp(y0 + 3, X0), mesh = grp(y0 + 3, X0), slab = grp(y0 + 3, X0), net = grp(y0 + 3 + (i === 5 ? .25 : top ? .6 : .15));
   inst(cage, i >= 5 ? CAGE_TOP : CAGE, M.rebar, pts, i ? .932 : 1.1);
   pts.forEach(([x, z]) => {
-    B(cols, M.concrete, x - .25, x + .25, base, H, z - .25, z + .25, { uv: 3 });
+    B(cols, M.concrete, x - .242, x + .242, base, H, z - .242, z + .242, { uv: 3 });   // 8 mm para dentro da borda da laje
     B(form, M.ply, x - .31, x + .31, base - 2.97, 0, z - .31, z + .31, { uv: 1.2 });
     for (const y of [-2.3, -1.5, -.7]) B(form, M.prop, x - .36, x + .36, y, y + .09, z - .36, z + .36, { uv: 0, cast: false });   // gravatas
   });
@@ -468,7 +472,7 @@ function BW(p, x0, x1, y0, y1, z0, z1) {
 }
 function wall(g, xs, y0, y1, z0, z1, open) {
   for (let k = 0; k < xs.length - 1; k++) {
-    const a = xs[k] + .25, b = xs[k + 1] - .25; let x = a;
+    const a = xs[k] + .24, b = xs[k + 1] - .24; let x = a;
     for (const [cx, hw, lo, hi] of open.filter(o => o[0] > a && o[0] < b).sort((p, q) => p[0] - q[0])) {
       const l = Math.max(a, cx - hw), r = Math.min(b, cx + hw);
       BW(g, x, l, y0, y1, z0, z1);
@@ -489,7 +493,7 @@ for (let i = 0; i < 7; i++) {
   } else {
     wall(g, XT, y0, y1, -.27, -.08, both(O_TOP));
     for (const [a, b] of BLOCKS) for (const s of [1, -1]) {
-      wall(g, s > 0 ? [a - .25, b + .25] : [-b - .25, -a + .25], y0, 3.24, .64, .83, both(O_BLOCK));
+      wall(g, s > 0 ? [a - .24, b + .24] : [-b - .24, -a + .24], y0, 3.24, .64, .83, both(O_BLOCK));
       for (const x of [a, b - .19]) BW(g, s > 0 ? x : -x - .19, s > 0 ? x + .19 : -x, y0, 3.24, -.07, .63);
     }
   }
@@ -714,9 +718,9 @@ function crownGeo(cy, r, ry, n, cardK = 1) {
 }
 function trunkGeo(h, cy, r) {
   const parts = [];
-  const t = new THREE.CylinderGeometry(h * .016, h * .028, cy * 1.05, 7); t.translate(0, cy * .525, 0); parts.push(t);
+  const t = new THREE.CylinderGeometry(h * .016, h * .028, cy * 1.05, 7, 1, true); t.translate(0, cy * .525, 0); parts.push(t);
   for (let k = 0; k < 5; k++) {
-    const L = r * rnd(.55, .9), b = new THREE.CylinderGeometry(h * .006, h * .012, L, 5);
+    const L = r * rnd(.55, .9), b = new THREE.CylinderGeometry(h * .006, h * .012, L, 4, 1, true);
     b.translate(0, L / 2, 0); b.rotateZ(rnd(.45, .95)); b.rotateY(k * 1.26 + rnd(-.3, .3)); b.translate(0, cy * rnd(.62, .92), 0); parts.push(b);
   }
   return mergeGeometries(parts);
@@ -754,7 +758,7 @@ const tuftGeo = (() => {                                                        
 const tuftMat = std({ vertexColors: true, side: THREE.DoubleSide, roughness: 1 });
 const hedge = instanced(tuftGeo, tuftMat,
   Array.from({ length: MOBILE ? 420 : 760 }, () => ({ x: rnd(-44, 44), y: .15, z: rnd(8.1, 9.8), s: [rnd(1, 1.5), rnd(.85, 1.15), rnd(1, 1.5)], ry: rnd(0, 6.28) })), .2);
-const plumes = instanced(new THREE.SphereGeometry(1, 6, 7), M.plume,
+const plumes = instanced(new THREE.SphereGeometry(1, 6, 5), M.plume,
   Array.from({ length: 420 }, () => ({ x: rnd(-44, 44), y: rnd(1.1, 1.45), z: rnd(8.3, 9.6), s: [.085, rnd(.26, .4), .085], r: rnd(-.3, .3) })), .3);
 const instancedList = [hedge, plumes];
 const dummy = new THREE.Object3D();
@@ -889,7 +893,7 @@ const heap = (x, z, r, h, mat) => {                                             
 heap(-44, -8, 2.6, 2.1, SM.sand); heap(-44, -14, 2.4, 1.9, SM.gravel); heap(44, -34, 4, 2.8, SM.soil); heap(38, -38, 3.2, 2.2, SM.soil);
 { // escritório de obra em contêineres
   const g = at(43.6, -8, Math.PI / 2);
-  for (const y of [0, 2.6]) { B(g, SM.office, -3, 3, y, y + 2.5, -1.2, 1.2, { uv: 0 }); for (const x of [-1.8, .6]) B(g, SM.glass, x, x + 1.2, y + 1.1, y + 2, -1.24, -1.2, { uv: 0, cast: false }); B(g, SM.yellow, -3.02, 3.02, y + 2.36, y + 2.5, -1.23, 1.23, { uv: 0 }); }
+  for (const y of [0, 2.6]) { B(g, SM.office, -3, 3, y, y + 2.5, -1.2, 1.2, { uv: 0 }); for (const x of [-1.8, .6]) B(g, SM.glass, x, x + 1.2, y + 1.1, y + 2, -1.24, -1.2, { uv: 0, cast: false }); B(g, SM.yellow, -3.03, 3.03, y + 2.3, y + 2.42, -1.23, 1.23, { uv: 0 }); }
 }
 { // caminhão betoneira
   const g = at(-43.6, 1, Math.PI / 2);
@@ -1190,7 +1194,7 @@ const fleet = CAR_MODELS.map((md, k) => {
   const meshes = [mkInst(md.body, carPaint, list), mkInst(md.parts, carParts, plain), mkInst(md.lights, carLights, plain, false)];
   const q = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const sh = mkInst(q, AO.contact, list.map(c => ({ ...c, c: undefined, y: .085, sx: md.len + 1.1, sy: 1, sz: md.w + 1 })), false); sh.receiveShadow = false;
-  meshes.forEach(m => { m.frustumCulled = false; }); sh.frustumCulled = false;
+  meshes.forEach(m => { m.frustumCulled = false; m.castShadow = false; }); sh.frustumCulled = false;
   return { list, meshes, sh, md };
 }).filter(Boolean);
 function updateCars(dt) {
@@ -1215,14 +1219,20 @@ const lookPath = new THREE.CatmullRomCurve3([P(-4, 4, -10), P(0, 8, -10), P(0, 1
 /* ============================ scroll ==================================== */
 const story = document.getElementById('story');
 let target = 0, prog = 0;
-const readScroll = () => { const r = story.getBoundingClientRect(); target = clamp(-r.top / (r.height - innerHeight)); };
+let storyTop = 0, storyH = 1;                                                    // medidos só quando a janela muda
+const measure = () => { const r = story.getBoundingClientRect(); storyTop = r.top + scrollY; storyH = r.height; };
+const readScroll = () => { target = clamp((scrollY - storyTop) / (storyH - innerHeight)); };
+measure(); addEventListener('load', () => { measure(); readScroll(); });
 addEventListener('scroll', readScroll, { passive: true });
 readScroll();
 window.__jump = v => { scrollTo({ top: story.offsetTop + (story.offsetHeight - innerHeight) * v, behavior: 'instant' }); readScroll(); prog = target; };
 const mouse = new THREE.Vector2(), smMouse = new THREE.Vector2();
 addEventListener('pointermove', e => mouse.set(e.clientX / innerWidth - .5, e.clientY / innerHeight - .5));
+let sizeKey = '', lastDom = -1;
 function resize() {
-  const w = stage.clientWidth, h = stage.clientHeight;
+  const w = stage.clientWidth, h = stage.clientHeight, key = w + 'x' + h + '@' + Math.min(devicePixelRatio, quality);
+  measure(); readScroll(); lastDom = -1;
+  if (key === sizeKey) return; sizeKey = key;                                    // barra de endereço do celular não recria a tela
   applyDPR(); renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.fov = 32; camera.updateProjectionMatrix();
 }
@@ -1264,11 +1274,8 @@ const DROPX = [-24, 18, -8, 26, -30, 10, 2];
 const tmp = new THREE.Vector3();
 let lastLand = -1;
 
-function frame() {
-  const dt = Math.min(clock.getDelta(), .1), t = clock.elapsedTime;
-  prog += (target - prog) * (1 - Math.exp(-dt * 5));
-  const p = prog;
-
+const tgtV = new THREE.Vector3(); let shadowP = -1;
+function scene3d(p, dt, t) {
   // 1 · terreno
   const s1 = smooth(st(0, p)), s7 = smooth(st(6, p));
   M.dirt.opacity = s1 * (1 - s7);
@@ -1364,11 +1371,11 @@ function frame() {
     const drop = tmp.set(DROPX[idx], FY((idx + 1) * 3) + 1.4, -8);
     const ymax = FY((idx + 1) * 3) + 9;
     const tr = smooth(clamp((ph - .35) / .3));
-    tgt = new THREE.Vector3().lerpVectors(PICK, drop, tr);
+    tgt = tgtV.lerpVectors(PICK, drop, tr);
     hgt = ph < .2 ? PICK.y : ph < .35 ? lerp(PICK.y, ymax, smooth((ph - .2) / .15)) : ph < .65 ? ymax : ph < .85 ? lerp(ymax, drop.y, smooth((ph - .65) / .2)) : drop.y;
     carry = ph < .9;
   } else {
-    tgt = new THREE.Vector3(s3b >= 1 ? 6 : -20, 0, -8);
+    tgt = tgtV.set(s3b >= 1 ? 6 : -20, 0, -8);
     hgt = s3b >= 1 ? 26 : 14;
   }
   const dx = tgt.x - CR.x, dz = tgt.z - CR.z;
@@ -1404,19 +1411,39 @@ function frame() {
   camera.projectionMatrix.elements[9] = camera.projectionMatrix.elements[5] * drop / dist;
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
 
-  if (p < .6) {
-    renderer.shadowMap.autoUpdate = false; if ((frameN++ & 1) === 0 || !MOBILE) renderer.shadowMap.needsUpdate = true;
-    const tr = performance.now(); renderer.render(scene, camera); perf.r += (performance.now() - tr - perf.r) * .1;
-    if (!window.__sceneReady) { window.__sceneReady = true; window.__sceneMs = Math.round(performance.now() - window.__t0); }
-    // monitor de desempenho: média móvel do tempo de quadro
-    perf.avg += (dt * 1000 - perf.avg) * .05; perf.n++;
-    if (perf.n > 60 && perf.avg > 21 && quality > 1) { quality = Math.max(1, quality - .25); resize(); perf.n = 0; perf.avg = 16; }
-  }
+  // sombras: a cada quadro enquanto a obra avança; parado, 10 vezes por segundo (operários e grua são lentos)
+  frameN++;
+  const moving = Math.abs(p - shadowP) > 5e-5;
+  if (moving ? !MOBILE || frameN & 1 : frameN % 6 === 0) { renderer.shadowMap.needsUpdate = true; shadowP = p; }
+  const tr0 = performance.now(); renderer.render(scene, camera); perf.r += (performance.now() - tr0 - perf.r) * .1;
+}
+renderer.shadowMap.autoUpdate = false;
 
+const domCache = new Map();                                                      // só escreve no DOM quando o valor muda
+function put(el, prop, v) {
+  let c = domCache.get(el); if (!c) domCache.set(el, c = {});
+  if (c[prop] === v) return; c[prop] = v;
+  if (prop === 'text') el.textContent = v; else el.style[prop] = v;
+}
+function frame() {
+  const raw = clock.getDelta(), dt = Math.min(raw, .1), t = clock.elapsedTime;
+  prog += (target - prog) * (1 - Math.exp(-dt * 5));
+  if (Math.abs(target - prog) < 1e-6) prog = target;
+  const p = prog;
+  if (p < .6) {
+    scene3d(p, dt, t);
+    // monitor de desempenho: ignora engasgos isolados e só troca a resolução com a rolagem parada
+    if (raw < .08) { perf.avg += (raw * 1000 - perf.avg) * .05; perf.n++; }
+    if (perf.n > 90 && perf.avg > 21 && quality > 1 && (Math.abs(target - p) < 5e-4 || perf.avg > 34)) { quality = Math.max(1, quality - .25); resize(); perf.n = 0; perf.avg = 16; }
+  }
+  if (Math.abs(p - lastDom) > 1e-6) { lastDom = p; updateDom(p); }
+  requestAnimationFrame(frame);
+}
+function updateDom(p) {
   // fotos
   photos.forEach((ph, i) => {
     const o = smooth(clamp((p - ph.a) / .03)), z = clamp((p - ph.a) / (ph.b - ph.a));
-    ph.el.style.opacity = o;
+    put(ph.el, 'opacity', o);
     if (i === 0) {
       // foto do Solanas encaixada no último quadro do 3D (medido por sobreposição em modo diferença);
       // deslocamento em fração da altura da tela, que vale para qualquer proporção (fov vertical + object-fit: cover)
@@ -1424,38 +1451,59 @@ function frame() {
       // em telas estreitas a foto sobra dos lados: desliza dentro da moldura, sem descobrir a borda esquerda
       const spare = img.naturalWidth ? (H * img.naturalWidth / img.naturalHeight - innerWidth) / 2 : 0;
       const dx = .0137 * H, inside = spare > dx / 1.013;
-      img.style.objectPosition = inside ? `calc(50% + ${(dx / 1.013).toFixed(1)}px) 50%` : '';
-      ph.el.style.transform = `translate(${(inside ? 0 : dx).toFixed(1)}px, ${(-.0125 * H).toFixed(1)}px) scale(${(1.013 + k).toFixed(4)}, ${(.995 + k).toFixed(4)})`;
-    } else ph.el.style.transform = `scale(${1.03 + z * .16})`;
-    ph.el.style.visibility = o > 0 ? 'visible' : 'hidden';
+      put(img, 'objectPosition', inside ? `calc(50% + ${(dx / 1.013).toFixed(1)}px) 50%` : '');
+      put(ph.el, 'transform', `translate(${(inside ? 0 : dx).toFixed(1)}px, ${(-.0125 * H).toFixed(1)}px) scale(${(1.013 + k).toFixed(4)}, ${(.995 + k).toFixed(4)})`);
+    } else put(ph.el, 'transform', `scale(${1.03 + z * .16})`);
+    put(ph.el, 'visibility', o > 0 ? 'visible' : 'hidden');
   });
-  ill.style.opacity = Math.max(...photos.map(ph => +ph.el.style.opacity || 0));
+  put(ill, 'opacity', Math.max(...photos.map(ph => smooth(clamp((p - ph.a) / .03)))));
   // legendas
   caps.forEach(c => {
     const o = Math.min(c.a < 0 ? 1 : smooth(clamp((p - c.a) / .025)), smooth(clamp((c.b - p) / .025)));
-    c.el.style.opacity = o;
+    put(c.el, 'opacity', o);
     const base = c.el.classList.contains('center') && innerWidth > 900 ? 'translateX(-50%) ' : '';
-    c.el.style.transform = base + `translateY(${(1 - o) * 30}px)`;
+    put(c.el, 'transform', base + `translateY(${(1 - o) * 30}px)`);
     c.el.classList.toggle('on', o > .5);
   });
   // HUD
   if (p < .53) {
     let n = 0; STAGES.forEach((s, i) => { if (p >= s[1]) n = i; });
-    hLabel.textContent = 'ETAPA'; hNum.textContent = '0' + (n + 1); hTot.textContent = '/07';
-    hStage.textContent = STAGES[n][0];
+    put(hLabel, 'text', 'ETAPA'); put(hNum, 'text', '0' + (n + 1)); put(hTot, 'text', '/07');
+    put(hStage, 'text', STAGES[n][0]);
   } else {
-    hLabel.textContent = 'SOLANAS';
+    put(hLabel, 'text', 'SOLANAS');
     const idx = photos.reduce((n, ph) => p >= ph.a ? n + 1 : n, 0);
-    hNum.textContent = String(idx).padStart(2, '0'); hTot.textContent = '/0' + photos.length;
-    hStage.textContent = 'AMBIENTES';
+    put(hNum, 'text', String(idx).padStart(2, '0')); put(hTot, 'text', '/0' + photos.length);
+    put(hStage, 'text', 'AMBIENTES');
   }
-  hTrack.style.height = (p * 100) + '%';
-  cue.style.opacity = p < .03 ? .85 : 0;
-  nav.classList.toggle('bg', story.getBoundingClientRect().bottom < 80);
-
-  requestAnimationFrame(frame);
+  put(hTrack, 'height', (p * 100) + '%');
+  put(cue, 'opacity', p < .03 ? .85 : 0);
 }
-frame();
+const navBg = () => nav.classList.toggle('bg', storyTop + storyH - scrollY < 80);
+addEventListener('scroll', navBg, { passive: true }); navBg();
+
+// Aquecimento, ainda atrás da tela de carregamento: desenha uma vez cada etapa da obra, para que materiais,
+// texturas e malhas já estejam na placa de vídeo e nada precise ser compilado durante a rolagem.
+async function warmUp() {
+  const steps = [0, .03, .06, .1, .16, .23, .265, .3, .345, .375, .395, .425, .465, .5, .529], culled = [];
+  const pause = () => new Promise(r => setTimeout(r));
+  scene.traverse(o => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
+  for (let i = 0; i < steps.length; i++) { shadowP = -1; frameN = 0; scene3d(steps[i], 0, 0); window.__warm = (i + 1) / steps.length; await pause(); }
+  culled.forEach(o => { o.frustumCulled = true; });
+  // mede a placa de vídeo e escolhe a resolução antes de abrir, em vez de trocar no meio do passeio
+  const gl = renderer.getContext(), px = new Uint8Array(4), sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  for (let q = 0; q < 3; q++) {
+    const ms = []; for (let i = 0; i < 6; i++) { sync(); const a = performance.now(); scene3d(.2, 0, 0); sync(); ms.push(performance.now() - a); await pause(); }
+    window.__gpuMs = ms.sort((a, b) => a - b)[2];
+    if (window.__gpuMs < 13 || quality <= 1) break;
+    quality = Math.max(1, quality - .25); resize();
+  }
+  photos.forEach(ph => ph.el.firstElementChild.decode?.().catch(() => {}));
+  crState.init = false; AO.uTop.value = 0; perf.r = 0; shadowP = -1; clock.getDelta(); prog = target;
+  window.__sceneReady = true; window.__sceneMs = Math.round(performance.now() - window.__t0);
+  frame();
+}
+warmUp();
 
 // a placa da grua e o tapume usam a fonte da marca: redesenha quando ela carregar
 document.fonts.load('italic 900 190px Archivo').then(() => {
