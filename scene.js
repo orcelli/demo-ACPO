@@ -298,7 +298,7 @@ const M = {
   slab: std({ map: stucco('#7e7b77', 26), roughness: .85 }),
   alu: std({ color: '#1e2124', roughness: .35, metalness: .7 }),
   rail: std({ map: T.rail, alphaTest: .5, side: THREE.DoubleSide, roughness: .4, metalness: .6 }),
-  glassRail: new THREE.MeshPhysicalMaterial({ color: '#a9bcc8', roughness: .04, transparent: true, opacity: .3, depthWrite: false }),
+  glassRail: new THREE.MeshPhysicalMaterial({ color: '#8ea7b8', roughness: .04, transparent: true, opacity: .42, depthWrite: false }),
   fence: std({ map: T.fence, alphaTest: .5, side: THREE.DoubleSide, roughness: .5, metalness: .5 }),
   downlight: new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: new THREE.Color('#ffd7a0'), emissiveIntensity: 0 }),
   grass: std({ map: T.grass, roughness: 1 }),
@@ -459,6 +459,7 @@ const O_WING = [[28.2, .8, 1.22, 2.49], [30.45, .25, 1.86, 2.49], [32.77, .79, 1
 const O_TOP = [[2.28, .82, .25, 2.3], [11.7, .74, 1.25, 2.33], [14.6, .72, 1.25, 2.33], [23.46, .82, .25, 2.3]];
 const O_BLOCK = [[5.93, .81, .25, 2.57], [8.84, .86, .25, 2.57], [17.53, .8, .25, 2.57], [20.42, .78, .25, 2.57]];
 const BLOCKS = [[4.38, 10.3], [15.98, 22]];                                     // volumes do 6º pavimento
+const T_DOOR = [-6.2, -2.8];                                                    // porta de correr do 6º pavimento para o terraço (z)
 const both = l => l.flatMap(([x, ...r]) => [[x, ...r], [-x, ...r]]);
 const masonry = [], masonClip = [];
 // UV pela posição real: as fiadas continuam alinhadas de um pano para o outro
@@ -498,8 +499,15 @@ for (let i = 0; i < 7; i++) {
     }
   }
   const zf = i === 0 ? -3.2 : -.54;
+  if (top) for (const s of [1, -1]) {                                            // terraço: vão da porta lateral e mureta de bloco
+    const x0 = s > 0 ? W - .19 : -W, x1 = x0 + .19, [d0, d1] = T_DOOR;
+    B(g, M.concrete, x0, x1, 2.5, 2.62, d0, d1, { uv: 2, cast: false }); BW(g, x0, x1, 2.62, y1, d0, d1);
+    BW(g, s > 0 ? 16.05 : -37.35, s > 0 ? 37.35 : -16.05, .25, .43, 2.9, 3.08);
+    BW(g, s > 0 ? 37.36 : -37.53, s > 0 ? 37.53 : -37.36, .25, .43, -15.9, 3.08);
+  }
+  if (top) BW(g, -10.28, 10.28, .25, .43, 2.9, 3.08);
   BW(g, -W + .3, W - .3, y0, y1, -15.94, -15.75);
-  for (const s of [1, -1]) for (const [a, b] of [[-15.48, -8.25], [-7.75, zf], ...(i && !top ? [[-.04, .6]] : [])]) BW(g, s > 0 ? W - .19 : -W, s > 0 ? W : -W + .19, y0, y1, a, b);
+  for (const s of [1, -1]) for (const [a, b] of [[-15.48, -8.25], ...(top ? [[-7.75, T_DOOR[0]], [T_DOOR[1], zf]] : [[-7.75, zf]]), ...(i && !top ? [[-.04, .6]] : [])]) BW(g, s > 0 ? W - .19 : -W, s > 0 ? W : -W + .19, y0, y1, a, b);
   for (const x of top ? [-16.5, 0, 16.5] : [-26, -16.5, -10, 0, 10, 16.5, 26]) for (const [a, b] of [[-15.7, -9], [-7.09, zf - .3]]) BW(g, x - .07, x + .07, y0, 2.49, a, b);  // paredes internas
   BW(g, -W + .4, -3, y0, 2.5, -7.24, -7.1); BW(g, 3, W - .4, y0, 2.5, -7.24, -7.1);                                                             // corredor
   g.visible = false; masonry.push(g); masonClip.push(new THREE.Plane(new THREE.Vector3(0, -1, 0), 0));
@@ -512,12 +520,16 @@ for (let i = 0; i < 7; i++) {
   const put = (list, z) => both(list).forEach(([x, hw, lo, hi]) => B(g, hw < .3 ? (lo > 1 ? G.winDark : G.doorDark) : lo < .5 ? pickDoor() : pickWin(), x - hw, x + hw, lo, hi, z, z + .1, { uv: 0, cast: false }));
   if (i === 0) for (let k = 0; k < 6; k++) { const cx = -30 + k * 12; B(g, G.winDark, cx - 2.5, cx + 2.5, .4, 2.6, -2.92, -2.84, { uv: 0, cast: false }); }
   else if (i < 6) { put(O_BASE, .085); put(O_WING, 1.21); }
-  else { put(O_TOP, .085); put(O_BLOCK, .955); }
+  else {
+    put(O_TOP, .085); put(O_BLOCK, .955);
+    const zm = (T_DOOR[0] + T_DOOR[1]) / 2;
+    for (const [a, b] of [[T_DOOR[0], zm], [zm, T_DOOR[1]]]) for (const s of [1, -1]) B(g, G.doorWarm, s > 0 ? 27.565 : -27.665, s > 0 ? 27.665 : -27.565, .345, 2.5, a, b, { uv: 0, cast: false });
+  }
   g.visible = false; frames.push(g);
 }
 
 /* ===================== 6 · fachada e revestimentos ===================== */
-const facade = [];
+const facade = [], T_BACK = -8;                                                 // fundo do terraço (z)
 const box2 = (g, m, a, b, ...r) => BS(g, m, a, b, ...r);
 for (let i = 0; i < 7; i++) {
   const g = new THREE.Group(); g.position.y = i * 3; scene.add(g);
@@ -561,10 +573,24 @@ for (let i = 0; i < 7; i++) {
     for (const s of [1, -1]) B(g, M.charcoal, s > 0 ? 27.52 : -27.56, s > 0 ? 27.56 : -27.52, .3, 3.3, -16.03, Z1 - .005, { uv: 2 });
     B(g, M.white, -10.385, 10.385, -.42, .45, 2.86, 3.2, { uv: 2 });                // platibanda do terraço
     box2(g, M.white, 15.935, 37.69, -.42, .45, 2.86, 3.2, { uv: 2 });
-    for (const s of [1, -1]) B(g, M.white, s > 0 ? 37.6 : -37.69, s > 0 ? 37.69 : -37.6, -.42, .45, -16.1, 2.86, { uv: 2 });
+    for (const s of [1, -1]) B(g, M.white, s > 0 ? 37.34 : -37.69, s > 0 ? 37.69 : -37.34, -.42, .45, -16.1, 2.86, { uv: 2 });
     for (const [a, b] of [[10.3, 10.385], [15.935, 16.02]]) box2(g, M.white, a, b, -.42, .45, Z1, 2.86, { uv: 2 });
     B(g, M.paving, -10.3, 10.3, .2, .34, Z1, 2.86, { uv: 2 }); box2(g, M.paving, 16.02, 37.62, .2, .34, Z1, 2.86, { uv: 2 });
-    box2(g, M.paving, 27.57, 37.62, .2, .34, -16.1, Z1, { uv: 2 });
+    box2(g, M.paving, 27.57, 37.62, .2, .34, T_BACK - .05, Z1, { uv: 2 });
+    // terraço das alas (medido na foto): o vidro da frente dobra em x 33,8, recua até z 1 e segue pela lateral
+    const gl = (x0, x1, z0, z1) => box2(g, M.glassRail, x0, x1, .36, 1.37, z0, z1, { uv: 0, cast: false });
+    const foot = (x, z) => box2(g, M.alu, x - .03, x + .03, .34, .55, z - .03, z + .03, { uv: 0, cast: false });
+    gl(33.77, 33.8, 1, 2.995); gl(33.8, 37.27, .97, 1); gl(37.24, 37.27, T_BACK, .965);
+    for (const z of [1.6, 2.4]) foot(33.785, z);
+    for (const x of [34.7, 35.8, 36.9]) foot(x, .985);
+    for (let z = .3; z > T_BACK; z -= 1.08) foot(37.255, z);
+    box2(g, M.umberDark, 27.57, 37.335, .3, 1.37, T_BACK - .2, T_BACK, { uv: 2 });    // mureta que separa o terraço do telhado
+    box2(g, M.white, 27.57, 37.335, -.42, .45, -16.1, -15.95, { uv: 2 });
+    for (const s of [1, -1]) {                                                     // telhado de baixa inclinação nos fundos
+      const m = B(g, M.graphite, s > 0 ? 27.57 : -37.335, s > 0 ? 37.335 : -27.57, .28, 1.3, -15.945, T_BACK - .205, { uv: 2 }), a = m.geometry.attributes.position;
+      for (let v = 0; v < a.count; v++) if (a.getY(v) > 0 && a.getZ(v) < 0) a.setY(v, a.getY(v) - .9);
+      m.geometry.computeVertexNormals();
+    }
     B(g, M.glassRail, -10.3, 10.3, .45, 1.37, 3.0, 3.03, { uv: 0, cast: false });   // guarda-corpo de vidro
     box2(g, M.glassRail, 16.02, 33.8, .45, 1.37, 3.0, 3.03, { uv: 0, cast: false });
     for (let x = 1.4; x < 33.8; x += 1.08) if (x < 10.2 || x > 16.2) box2(g, M.alu, x - .025, x + .025, .45, .62, 2.97, 3.06, { uv: 0, cast: false });
@@ -801,6 +827,41 @@ function palm(x, z) {
 }
 [[-34, 10.2, 4.6], [-17.3, 10.2, 5], [1.3, 10.2, 4.4], [18.4, 10.2, 4.8], [-48.4, 1, 7], [48.4, -1, 7.5], [-48.4, -20, 7.5], [48.4, -24, 7]].forEach(([x, z, h], i) => grow(tree(x, z, h), .35 + i * .04));
 grow(palm(-46, 9.9), .45);
+
+// área de lazer do terraço: sofás, mesa, espreguiçadeiras e a palmeira que aparece na foto (lado direito)
+{
+  const Y = FY(18.34), cushion = std({ color: '#5f6f80', roughness: .95 }), frame = M.alu;
+  for (const s of [1, -1]) {
+    const g = new THREE.Group(); g.position.set(0, Y, 0);
+    const b = (m, x0, x1, ...r) => B(g, m, s > 0 ? x0 : -x1, s > 0 ? x1 : -x0, ...r);
+    const sofa = (x0, x1, z0, z1, back) => {                                       // back: lado do encosto (+1 em z ou -1)
+      b(frame, x0, x1, .05, .26, z0, z1, { uv: 0 }); b(cushion, x0 + .06, x1 - .06, .26, .44, z0 + .06, z1 - .06, { uv: 0 });
+      const zb = back > 0 ? z1 : z0; b(frame, x0, x1, .27, .66, zb - .05, zb + .05, { uv: 0 });
+    };
+    sofa(30.7, 32.7, 1.2, 2.05, 1); sofa(30.7, 32.7, -1.9, -1.05, -1);
+    b(frame, 31.1, 32.3, .34, .4, -.3, .5, { uv: 0 }); b(frame, 31.35, 32.05, 0, .34, -.1, .3, { uv: 0 });
+    for (const z of [-4.2, -5.9]) {                                                // espreguiçadeiras
+      b(frame, 34.2, 36.1, .1, .26, z, z + .75, { uv: 0 }); b(cushion, 34.25, 35.5, .26, .36, z + .05, z + .7, { uv: 0 });
+      const e = b(cushion, 35.5, 36.2, .3, .4, z + .05, z + .7, { uv: 0 }); e.rotation.z = s * .6; e.position.y += .14;
+    }
+    bake(g); grow(g, .1);
+  }
+  const p = new THREE.Group(), leaves = []; p.position.set(33, Y, 1.55);
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(.34, .25, .5, 16).translate(0, .25, 0), M.graphite); pot.castShadow = true; p.add(pot);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(.07, .12, .55, 8).translate(0, .72, 0), M.palmTrunk); stem.castShadow = true; p.add(stem);
+  for (let k = 0; k < 22; k++) {
+    const L = lerp(1.15, .95, k / 22), f = new THREE.PlaneGeometry(L, .42, 6, 2), a = f.attributes.position;
+    const a0 = lerp(1.45, .15, Math.pow(k / 21, .8)), bend = lerp(.5, 1.9, k / 21);  // as do centro sobem, as de fora caem em arco
+    for (let v = 0; v < a.count; v++) {
+      const u = a.getX(v) / L + .5, w = a.getY(v); let x = 0, y = 0;
+      for (let q = 0; q < 8; q++) { const t = a0 - bend * u * (q + .5) / 8; x += Math.cos(t) * u * L / 8; y += Math.sin(t) * u * L / 8; }
+      a.setXYZ(v, x, y - Math.abs(w) * .45, w);
+    }
+    f.computeVertexNormals(); f.rotateY(k * 2.4); f.translate(0, .96, 0); leaves.push(f);
+  }
+  const crown = new THREE.Mesh(mergeGeometries(leaves), M.palmLeaf); crown.castShadow = true; p.add(crown);
+  grow(p, .2);
+}
 
 /* ============================ grua (ACPO) ============================== */
 const CM = {
@@ -1306,7 +1367,7 @@ function scene3d(p, dt, t) {
     show(e.deck, 'x', seg(k, .42, .62) * (1 - strip));
     show(e.mesh, 'x', k < 1 ? seg(k, .56, .72) : 0);
     show(e.slab, 'x', seg(k, .7, .98));
-    show(e.net, 'y', seg(k, .98, 1.1) * (i < 6 ? 1 - seg(m, .5, .9) : 1 - seg(s4, .85, 1)));
+    show(e.net, 'y', seg(k, .98, 1.1) * (i < 5 ? 1 - seg(m, .5, .9) : i === 5 ? 1 - seg(s6, .46, .54) : 1 - seg(s4, .85, 1)));
     if (k >= .85) topY = (i + 1) * 3;
   });
   if (s3 >= 1) { struct[6].net.visible = s4 < 1; }
@@ -1499,7 +1560,8 @@ async function warmUp() {
     quality = Math.max(1, quality - .25); resize();
   }
   photos.forEach(ph => ph.el.firstElementChild.decode?.().catch(() => {}));
-  crState.init = false; AO.uTop.value = 0; perf.r = 0; shadowP = -1; clock.getDelta(); prog = target;
+  if (!location.hash && !document.getElementById('loader').classList.contains('done')) scrollTo({ top: 0, behavior: 'instant' });   // sempre abre no começo da obra
+  readScroll(); crState.init = false; AO.uTop.value = 0; perf.r = 0; shadowP = -1; clock.getDelta(); prog = target;
   window.__sceneReady = true; window.__sceneMs = Math.round(performance.now() - window.__t0);
   frame();
 }
